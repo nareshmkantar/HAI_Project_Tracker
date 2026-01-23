@@ -29,9 +29,13 @@
                     <span class="nav-icon">🏠</span>
                     <span class="nav-label">Overview</span>
                 </a>
-                <a href="#" class="nav-item" data-view="skills">
-                    <span class="nav-icon">🎯</span>
-                    <span class="nav-label">Staffing Skills</span>
+                <a href="#" class="nav-item" data-view="projects">
+                    <span class="nav-icon">📁</span>
+                    <span class="nav-label">Projects</span>
+                </a>
+                <a href="#" class="nav-item" data-view="timeline">
+                    <span class="nav-icon">📅</span>
+                    <span class="nav-label">Project Deepdive</span>
                 </a>
                 <a href="#" class="nav-item" data-view="utilization">
                     <span class="nav-icon">📈</span>
@@ -41,13 +45,9 @@
                     <span class="nav-icon">👥</span>
                     <span class="nav-label">Team Overview</span>
                 </a>
-                <a href="#" class="nav-item" data-view="projects">
-                    <span class="nav-icon">📁</span>
-                    <span class="nav-label">Projects</span>
-                </a>
-                <a href="#" class="nav-item" data-view="timeline">
-                    <span class="nav-icon">📅</span>
-                    <span class="nav-label">Staffing Cockpit</span>
+                <a href="#" class="nav-item" data-view="skills">
+                    <span class="nav-icon">🎯</span>
+                    <span class="nav-label">Skill Inventory</span>
                 </a>
             </nav>
         </aside>
@@ -245,28 +245,18 @@
 
                 <!-- Projects View -->
                 <section id="view-projects" class="view">
-                    <div class="filter-bar">
-                        <div class="search-box">
-                            <input type="text" id="project-search" placeholder="Search projects...">
-                        </div>
-                        <select id="project-filter">
-                            <option value="all">All Types</option>
-                            <option value="HAI">HAI Projects</option>
-                            <option value="Athena">Athena Projects</option>
-                            <option value="Custom">Custom Projects</option>
-                        </select>
-                    </div>
-
                     <div class="table-container">
                         <table class="data-table">
                             <thead>
                                 <tr>
                                     <th>Project Name</th>
-                                    <th>Type</th>
+                                    <th>Maconomy ID</th>
+                                    <th>Model ID</th>
+                                    <th>Model Type</th>
+
                                     <th>Complexity</th>
                                     <th>Start Date</th>
                                     <th>End Date</th>
-                                    <th>Models</th>
                                     <th>Health</th>
                                 </tr>
                             </thead>
@@ -278,39 +268,26 @@
                 </section>
                 <section id="view-timeline" class="view">
                     <div class="cockpit-tabs">
-                        <button class="cockpit-tab active" data-cockpit="gantt">Project Gantt (Requirement vs.
-                            Staffing)</button>
-                        <button class="cockpit-tab" data-cockpit="heatmap">Resource Workload Heatmap</button>
+                        <button class="cockpit-tab active" data-cockpit="gantt">Project Gantt</button>
+                        <button class="cockpit-tab" data-cockpit="allocation">Allocation View</button>
                     </div>
 
                     <div id="cockpit-gantt" class="cockpit-view active">
-                        <div class="filter-bar">
-                            <div class="search-box">
-                                <input type="text" id="gantt-search" placeholder="Search projects...">
-                            </div>
-                            <select id="gantt-product-filter">
-                                <option value="all">All Products</option>
-                                <option value="HAI">HAI</option>
-                                <option value="Athena">Athena</option>
-                                <option value="Custom">Custom</option>
-                            </select>
-                        </div>
-                        <div class="timeline-container">
-                            <div id="gantt-grid" class="timeline-grid">
-                                <!-- Gantt rendered here -->
+                        <div class="allocation-container">
+                            <div class="allocation-grid-wrapper">
+                                <div id="gantt-grid" class="allocation-grid">
+                                    <!-- Gantt rendered here -->
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div id="cockpit-heatmap" class="cockpit-view">
-                        <div class="filter-bar">
-                            <div class="search-box">
-                                <input type="text" id="heatmap-search" placeholder="Search employees...">
-                            </div>
-                        </div>
-                        <div class="timeline-container">
-                            <div id="heatmap-grid" class="timeline-grid">
-                                <!-- Heatmap rendered here -->
+                    <div id="cockpit-allocation" class="cockpit-view">
+                        <div class="allocation-container">
+                            <div class="allocation-grid-wrapper">
+                                <div id="allocation-grid" class="allocation-grid">
+                                    <!-- 52-week allocation grid rendered here -->
+                                </div>
                             </div>
                         </div>
                     </div>
