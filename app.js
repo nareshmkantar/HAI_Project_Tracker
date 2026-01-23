@@ -30,10 +30,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Load JSON data
 async function loadData() {
     try {
-        const response = await fetch('data.json');
+        // Add timestamp to bust cache
+        const response = await fetch('data.json?v=' + Date.now());
         if (!response.ok) throw new Error('Failed to load data');
         appState.data = await response.json();
         console.log('Data loaded:', appState.data.summary);
+        console.log('First project models:', appState.data.projects?.[0]?.models);
     } catch (error) {
         console.error('Error loading data:', error);
         showError('Failed to load data. Please run the Python script first.');
@@ -126,16 +128,32 @@ function switchView(viewName) {
     });
     document.getElementById(`view-${viewName}`).classList.add('active');
 
-    // Update header
+    // Update header titles
     const titles = {
         overview: 'Overview',
-        skills: 'Staffing Skills Management',
+        skills: 'Skill Inventory',
         utilization: 'Resource Utilization',
         team: 'Team Overview',
-        projects: 'Projects Overview',
-        timeline: 'Staffing Cockpit'
+        projects: 'Projects',
+        timeline: 'Project Deepdive'
     };
     document.getElementById('page-title').textContent = titles[viewName] || 'Overview';
+
+    // Update global search placeholder based on context
+    const searchPlaceholders = {
+        overview: 'Search dashboard...',
+        skills: 'Search by name or skill...',
+        utilization: 'Search resources...',
+        team: 'Search team members...',
+        projects: 'Search projects or models...',
+        timeline: 'Search projects...'
+    };
+    const globalSearch = document.getElementById('global-search');
+    if (globalSearch) {
+        globalSearch.placeholder = searchPlaceholders[viewName] || 'Search...';
+        globalSearch.value = ''; // Clear search when switching views
+        appState.filters.search = ''; // Reset search filter
+    }
 
     appState.currentView = viewName;
     renderCurrentView();
@@ -768,14 +786,18 @@ function renderUtilizationView() {
         // Add to Table
         const utilClass = util < 70 ? 'low' : (util <= 95 ? 'med' : (util <= 110 ? 'high' : 'over'));
 
+        // Calculate total OB capacity and total allocations
+        const totalOBCap = Object.values(r.obCapacity).reduce((a, b) => a + b, 0);
+        const totalAlloc = Object.values(r.allocations).reduce((a, b) => a + b, 0);
+
         tableHtml += `
             <tr>
                 <td><strong>${r.name}</strong></td>
                 <td>${r.manager || 'N/A'}</td>
                 <td>${r.role || 'N/A'}</td>
                 <td><span class="heatmap-cell ${utilClass}" style="width: 50px; margin: 0 auto; display: flex; align-items: center; justify-content: center;">${util.toFixed(0)}%</span></td>
-                <td>${r.capacity.toFixed(1)}</td>
-                <td>${r.allocations.toFixed(1)}</td>
+                <td>${totalOBCap.toFixed(1)}</td>
+                <td>${totalAlloc.toFixed(1)}</td>
                 <td>${projects}</td>
             </tr>
         `;
@@ -912,203 +934,284 @@ function renderProjectsView() {
     const projects = appState.data.projects || [];
     const resources = appState.data.resources || [];
 
-    const filterType = document.getElementById('project-filter')?.value || 'all';
-    const searchQuery = document.getElementById('project-search')?.value.toLowerCase() || '';
+    // Use global search filter
+    const searchQuery = appState.filters.search || '';
 
     let html = '';
     projects.forEach(p => {
-        // Filter by type
-        if (filterType !== 'all' && p.Product !== filterType) return;
+        // Get models array - if no models array, create a default entry
+        const models = p.models && p.models.length > 0 ? p.models : [{ Model_ID: 'N/A', Model_Type: 'N/A', Model_Stage: '' }];
 
-        // Search by name
-        if (searchQuery && !p.Project_Name.toLowerCase().includes(searchQuery)) return;
+        // Search by project name, project number, or model ID
+        if (searchQuery) {
+            const searchable = `${p.Project_Name} ${p.Project_No} ${models.map(m => m.Model_ID).join(' ')}`.toLowerCase();
+            if (!searchable.includes(searchQuery)) return;
+        }
 
         // Calculate health
         const health = getProjectHealth(p, resources, appState.data.weeklyStaffing);
         const rowColorClass = health.status === 'red' ? 'risk-highlight-red' : (health.status === 'amber' ? 'risk-highlight-amber' : '');
 
-        const totalModels = (p.HAI_Models || 0) + (p.Athena_Models || 0) + (p.Custom_Models || 0);
-
-        html += `
-            <tr class="${rowColorClass}">
-                <td><strong>${p.Project_Name}</strong></td>
-                <td><span class="project-type-badge ${p.Product.toLowerCase()}">${p.Product}</span></td>
-                <td><span style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">${p.Complexity_Type || 'Simple'}</span></td>
-                <td>${p.Start_Date || 'N/A'}</td>
-                <td>${p.End_Date || 'N/A'}</td>
-                <td>${totalModels}</td>
-                <td><span class="health-indicator ${health.status}" 
-                          title="Click to diagnose: ${health.reason}" 
-                          style="cursor: pointer;"
-                          onclick="handleRiskClick('${p.Project_Name.replace(/'/g, "\\'")}')">${health.label}</span></td>
-            </tr>
-        `;
+        // Render each model as a separate row - all columns in every row
+        models.forEach((model, idx) => {
+            html += `
+                <tr class="${rowColorClass}">
+                    <td><strong>${p.Project_Name}</strong></td>
+                    <td><code style="background: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px; font-size: 11px;">${p.Project_No || 'N/A'}</code></td>
+                    <td><code style="background: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px; font-size: 11px;">${model.Model_ID || 'N/A'}</code></td>
+                    <td><span style="font-size: 11px;">${model.Model_Type || 'N/A'}${model.Model_Stage ? ' (' + model.Model_Stage + ')' : ''}</span></td>
+                    <td><span style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">${p.Complexity_Type || 'Simple'}</span></td>
+                    <td>${p.Start_Date || 'N/A'}</td>
+                    <td>${p.End_Date || 'N/A'}</td>
+                    <td><span class="health-indicator ${health.status}" 
+                              title="Click to diagnose: ${health.reason}" 
+                              style="cursor: pointer;"
+                              onclick="handleRiskClick('${p.Project_Name.replace(/'/g, "\\'")}')">${health.label}</span></td>
+                </tr>
+            `;
+        });
     });
 
     const tbody = document.getElementById('projects-list-tbody');
     if (tbody) {
-        tbody.innerHTML = html || '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">No projects found</td></tr>';
-    }
-
-    // Add event listeners for filter and search
-    const projectFilter = document.getElementById('project-filter');
-    if (projectFilter && !projectFilter.dataset.listened) {
-        projectFilter.addEventListener('change', () => renderProjectsView());
-        projectFilter.dataset.listened = 'true';
-    }
-
-    const projectSearch = document.getElementById('project-search');
-    if (projectSearch && !projectSearch.dataset.listened) {
-        projectSearch.addEventListener('input', () => renderProjectsView());
-        projectSearch.dataset.listened = 'true';
+        tbody.innerHTML = html || '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">No projects found</td></tr>';
     }
 }
 
-// Timeline View (Staffing Cockpit)
+// Timeline View (Project Deepdive)
 function renderTimelineView() {
     const activeTab = document.querySelector('.cockpit-tab.active')?.dataset.cockpit || 'gantt';
 
     if (activeTab === 'gantt') {
         renderProjectGantt();
-    } else {
-        renderResourceHeatmap();
+    } else if (activeTab === 'allocation') {
+        renderAllocationView();
     }
 }
 
 function renderProjectGantt() {
     const projects = appState.data.projects || [];
+    const weeklyData = appState.data.weeklyStaffing || [];
     const resources = appState.data.resources || [];
     const container = document.getElementById('gantt-grid');
     if (!container) return;
 
-    const filterProduct = document.getElementById('gantt-product-filter')?.value || 'all';
-    const searchQuery = document.getElementById('gantt-search')?.value.toLowerCase() || '';
+    const searchQuery = appState.filters.search || '';
 
-    const weeks = Array.from({ length: 13 }, (_, i) => `W${i + 1}`);
+    // Generate 52 weeks with dates starting from Jan 2026
+    const baseDate = new Date('2026-01-05');
+    const weeks = Array.from({ length: 52 }, (_, i) => {
+        const weekStart = new Date(baseDate);
+        weekStart.setDate(baseDate.getDate() + (i * 7));
+        const month = weekStart.toLocaleDateString('en-US', { month: 'short' });
+        const day = weekStart.getDate();
+        return { num: i + 1, label: `W${i + 1}`, date: `${month} ${day}` };
+    });
 
-    let html = `<div class="timeline-header">
-        <div class="timeline-header-cell first">Project Name & Skill Match</div>
-        ${weeks.map(w => `<div class="timeline-header-cell">${w}</div>`).join('')}
+    // Header row
+    let html = `<div class="alloc-header-row">
+        <div class="alloc-header-cell employee-col" style="min-width: 280px;">Project / Model</div>
+        ${weeks.map(w => `<div class="alloc-header-cell" title="Week ${w.num}: ${w.date}">${w.label}<br><small>${w.date}</small></div>`).join('')}
     </div>`;
 
+    // Build a map of which resources are assigned to which projects/models per week
+    const assignmentMap = {};
+    weeklyData.forEach(wa => {
+        const weekIdx = wa.Week_Index;
+        const projName = wa.Project_Name;
+        const wdId = String(wa.WD_ID);
+        const key = `${projName}-W${weekIdx}`;
+
+        if (!assignmentMap[key]) assignmentMap[key] = [];
+
+        // Find resource name
+        const resource = resources.find(r => String(r.wdId) === wdId);
+        const empName = wa.Name || (resource ? resource.name : 'Unknown');
+        const hours = wa.Hours_Allocated !== undefined ? wa.Hours_Allocated : (wa.Allocation * 40);
+
+        assignmentMap[key].push({ name: empName, hours: hours, wdId: wdId });
+    });
+
+    // Model rows - grouped by project
     projects.forEach(p => {
-        if (filterProduct !== 'all' && p.Product !== filterProduct) return;
         if (searchQuery && !p.Project_Name.toLowerCase().includes(searchQuery)) return;
 
-        // Health Diagnostics
-        const health = getProjectHealth(p, resources, appState.data.weeklyStaffing);
-        const matchStatus = health.label;
-        const matchTitle = health.reason;
-        const indicatorColor = health.status === 'green' ? 'var(--accent-green)' : (health.status === 'amber' ? 'var(--accent-orange)' : 'var(--accent-red)');
+        const models = p.models && p.models.length > 0 ? p.models : [{ Model_ID: 'N/A', Model_Type: p.Project_Name }];
 
-        // Duration Bar (Mapped to 13 weeks starting Jan 2025)
-        const startDate = new Date(p.Start_Date);
-        const refDate = new Date('2025-01-01');
-        const startWeek = Math.max(0, Math.floor((startDate - refDate) / (7 * 24 * 60 * 60 * 1000)));
+        models.forEach(model => {
+            const modelLabel = model.Model_Type ? `${model.Model_Type}${model.Model_Stage ? ' (' + model.Model_Stage + ')' : ''}` : 'General';
 
-        const endDate = new Date(p.End_Date);
-        const endWeek = Math.min(12, Math.floor((endDate - refDate) / (7 * 24 * 60 * 60 * 1000)));
+            html += `<div class="alloc-row">
+                <div class="alloc-employee" style="min-width: 280px;">
+                    <div class="alloc-employee-name">${p.Project_Name}</div>
+                    <div class="alloc-employee-role">${modelLabel} <code style="font-size: 9px; opacity: 0.6;">${model.Model_ID || ''}</code></div>
+                </div>`;
 
-        const left = (startWeek / 13) * 100;
-        const width = ((endWeek - startWeek + 1) / 13) * 100;
+            // Each week cell - show assigned employees
+            weeks.forEach((week, i) => {
+                const key = `${p.Project_Name}-W${i}`;
+                const assignments = assignmentMap[key] || [];
 
-        const isHighlightedProj = diagnosticHighlight && diagnosticHighlight.project === p.Project_Name;
-        const rowClass = isHighlightedProj ? 'risk-highlight-red' : '';
+                // Calculate total hours for this project in this week
+                const totalHours = assignments.reduce((sum, a) => sum + a.hours, 0);
 
-        html += `
-            <div class="timeline-row ${rowClass}">
-                <div class="timeline-label">
-                    <div style="font-weight: 700;">${p.Project_Name}</div>
-                    <div style="font-size: 10px; color: ${indicatorColor}" title="${matchTitle}">
-                        ${matchStatus}
+                // Bar percentage - if any assignment, show bar
+                const barPct = assignments.length > 0 ? Math.min((totalHours / 40) * 100, 100) : 0;
+
+                // Color based on staffing
+                let colorClass = 'green';
+                if (assignments.length === 0) colorClass = '';
+                else if (totalHours > 60) colorClass = 'red';
+                else if (totalHours < 15) colorClass = 'yellow';
+
+                // Employee names (max 2 shown)
+                const empTags = assignments.slice(0, 2).map(a =>
+                    `<div class="alloc-project-tag" title="${a.name} (${a.hours.toFixed(0)}h)">${a.name.split(' ')[0]} (${a.hours.toFixed(0)}h)</div>`
+                ).join('');
+
+                const overflowTag = assignments.length > 2 ?
+                    `<div class="alloc-project-tag overflow">+${assignments.length - 2} more</div>` : '';
+
+                // Build detailed tooltip
+                const tooltipLines = [
+                    `📁 ${p.Project_Name}`,
+                    `📋 ${modelLabel} (${model.Model_ID || 'N/A'})`,
+                    `📅 Week ${week.num}: ${week.date}`,
+                    `⏱️ Total: ${totalHours.toFixed(0)} hours`,
+                    '',
+                    '👥 Assigned:'
+                ];
+                assignments.forEach(a => {
+                    tooltipLines.push(`  • ${a.name}: ${a.hours.toFixed(0)}h`);
+                });
+                const tooltip = assignments.length > 0 ? tooltipLines.join('\n') : `Week ${week.num}: No assignments`;
+
+                html += `<div class="alloc-cell" title="${tooltip.replace(/"/g, '&quot;')}">
+                    ${assignments.length > 0 ? `
+                    <div class="alloc-bar-container">
+                        <div class="alloc-bar-fill ${colorClass}" style="width: ${barPct}%"></div>
                     </div>
-                </div>
-                <div class="timeline-bar-container">
-                    <div class="timeline-bar" style="left: ${left}%; width: ${width}%;" title="${p.Project_Name} (${p.Start_Date} to ${p.End_Date})"></div>
-                    ${weeks.map((_, i) => {
-            const isGapWeek = isHighlightedProj && diagnosticHighlight.week === i;
-            return isGapWeek ? `<div class="gap-highlight" style="position: absolute; left: ${(i / 13) * 100}%; width: ${100 / 13}%; height: 100%; top: 0; pointer-events: none;"></div>` : '';
-        }).join('')}
-                </div>
-            </div>
-        `;
+                    <div class="alloc-projects">
+                        ${empTags}
+                        ${overflowTag}
+                    </div>` : ''}
+                </div>`;
+            });
+
+            html += `</div>`;
+        });
     });
 
     container.innerHTML = html;
 
-    // Listeners
-    setupCockpitListeners('gantt');
 }
 
-function renderResourceHeatmap() {
+// Allocation View - Float.com Style 52-week grid
+function renderAllocationView() {
     const resources = appState.data.resources || [];
     const weeklyData = appState.data.weeklyStaffing || [];
-    const container = document.getElementById('heatmap-grid');
+    const container = document.getElementById('allocation-grid');
     if (!container) return;
 
-    const searchQuery = document.getElementById('heatmap-search')?.value.toLowerCase() || '';
-    const weeks = Array.from({ length: 13 }, (_, i) => `W${i + 1}`);
+    const searchQuery = appState.filters.search || '';
 
-    let html = `<div class="timeline-header">
-        <div class="timeline-header-cell first">Employee Name</div>
-        ${weeks.map(w => `<div class="timeline-header-cell">${w}</div>`).join('')}
+    // Generate 52 weeks with dates starting from Jan 2026
+    const baseDate = new Date('2026-01-05'); // First Monday of Jan 2026
+    const weeks = Array.from({ length: 52 }, (_, i) => {
+        const weekStart = new Date(baseDate);
+        weekStart.setDate(baseDate.getDate() + (i * 7));
+        const month = weekStart.toLocaleDateString('en-US', { month: 'short' });
+        const day = weekStart.getDate();
+        return { num: i + 1, label: `W${i + 1}`, date: `${month} ${day}` };
+    });
+
+    // Header row
+    let html = `<div class="alloc-header-row">
+        <div class="alloc-header-cell employee-col">Employee</div>
+        ${weeks.map(w => `<div class="alloc-header-cell" title="Week ${w.num}: ${w.date}">${w.label}<br><small>${w.date}</small></div>`).join('')}
     </div>`;
 
+    // Employee rows
     resources.forEach(r => {
         if (searchQuery && !r.name.toLowerCase().includes(searchQuery)) return;
 
-        const isHighlightedRes = diagnosticHighlight && (
-            (diagnosticHighlight.resource === r.name) ||
-            (diagnosticHighlight.resources && diagnosticHighlight.resources.includes(r.name))
-        );
-        const rowClass = isHighlightedRes ? 'risk-highlight-red' : '';
-
-        let rowHtml = `<div class="timeline-row ${rowClass}">
-            <div class="timeline-label">
-                <div>${r.name}</div>
-                <div style="font-size: 10px; color: var(--text-muted)">${r.role}</div>
+        html += `<div class="alloc-row">
+            <div class="alloc-employee">
+                <div class="alloc-employee-name">${r.name}</div>
+                <div class="alloc-employee-role">${r.role || 'Resource'}</div>
             </div>`;
 
-        weeks.forEach((_, i) => {
-            const weekAlloc = weeklyData.filter(w => w.WD_ID === r.wdId && w.Week_Index === i);
-            const totalAlloc = weekAlloc.reduce((sum, item) => sum + item.Allocation, 0);
+        // Each week cell
+        weeks.forEach((week, i) => {
+            // Get allocations for this resource in this week
+            const weekAllocs = weeklyData.filter(w =>
+                String(w.WD_ID) === String(r.wdId) && w.Week_Index === i
+            );
 
-            let statusClass = 'empty';
-            if (totalAlloc > 1.1) statusClass = 'over';
-            else if (totalAlloc > 0.9) statusClass = 'high';
-            else if (totalAlloc > 0.6) statusClass = 'med';
-            else if (totalAlloc > 0) statusClass = 'low';
+            // Calculate total hours (using Hours_Allocated if available, otherwise convert from Allocation)
+            let totalHours = 0;
+            const projects = [];
 
-            rowHtml += `<div class="heatmap-cell ${statusClass}" title="${r.name} - Week ${i + 1}: ${totalAlloc.toFixed(1)} Models">
-                ${totalAlloc > 0 ? totalAlloc.toFixed(1) : ''}
+            weekAllocs.forEach(wa => {
+                const hours = wa.Hours_Allocated !== undefined ? wa.Hours_Allocated : (wa.Allocation * 40);
+                totalHours += hours;
+                if (wa.Project_Name) {
+                    projects.push({ name: wa.Project_Name, hours: hours });
+                }
+            });
+
+            // Calculate bar percentage (40 hours = 100%)
+            const barPct = Math.min((totalHours / 40) * 100, 100);
+
+            // Determine color based on utilization
+            let colorClass = 'green';
+            if (totalHours > 40) colorClass = 'red';
+            else if (totalHours < 20 && totalHours > 0) colorClass = 'yellow';
+
+            // Project tags (max 2 shown)
+            const projectTags = projects.slice(0, 2).map(p =>
+                `<div class="alloc-project-tag" title="${p.name} (${p.hours.toFixed(0)}h)">${p.name} (${p.hours.toFixed(0)}h)</div>`
+            ).join('');
+
+            const overflowTag = projects.length > 2 ?
+                `<div class="alloc-project-tag overflow">+${projects.length - 2} more</div>` : '';
+
+            // Build detailed tooltip for Allocation View
+            const availableHours = Math.max(0, 40 - totalHours);
+            const utilizationPct = Math.round((totalHours / 40) * 100);
+            const status = totalHours > 40 ? '🔴 Over-allocated' : (totalHours < 20 ? '🟡 Under-utilized' : '🟢 Optimal');
+
+            const tooltipLines = [
+                `👤 ${r.name}`,
+                `💼 ${r.role || 'Resource'}`,
+                `📅 Week ${week.num}: ${week.date}`,
+                '',
+                `⏱️ Allocated: ${totalHours.toFixed(0)}h / 40h (${utilizationPct}%)`,
+                `✅ Available: ${availableHours.toFixed(0)}h`,
+                `📊 Status: ${status}`,
+            ];
+            if (projects.length > 0) {
+                tooltipLines.push('', '📁 Projects:');
+                projects.forEach(p => {
+                    tooltipLines.push(`  • ${p.name}: ${p.hours.toFixed(0)}h`);
+                });
+            }
+            const tooltip = tooltipLines.join('\n');
+
+            html += `<div class="alloc-cell" title="${tooltip.replace(/"/g, '&quot;')}">
+                <div class="alloc-bar-container">
+                    <div class="alloc-bar-fill ${colorClass}" style="width: ${barPct}%"></div>
+                </div>
+                ${totalHours > 0 ? `<div class="alloc-hours">${totalHours.toFixed(0)}h</div>` : ''}
+                <div class="alloc-projects">
+                    ${projectTags}
+                    ${overflowTag}
+                </div>
             </div>`;
         });
 
-        rowHtml += `</div>`;
-        html += rowHtml;
+        html += `</div>`;
     });
 
     container.innerHTML = html;
-    setupCockpitListeners('heatmap');
-}
-
-function setupCockpitListeners(type) {
-    if (type === 'gantt') {
-        const productFilter = document.getElementById('gantt-product-filter');
-        if (productFilter && !productFilter.dataset.listened) {
-            productFilter.addEventListener('change', () => renderProjectGantt());
-            productFilter.dataset.listened = 'true';
-        }
-        const searchInput = document.getElementById('gantt-search');
-        if (searchInput && !searchInput.dataset.listened) {
-            searchInput.addEventListener('input', () => renderProjectGantt());
-            searchInput.dataset.listened = 'true';
-        }
-    } else {
-        const searchInput = document.getElementById('heatmap-search');
-        if (searchInput && !searchInput.dataset.listened) {
-            searchInput.addEventListener('input', () => renderResourceHeatmap());
-            searchInput.dataset.listened = 'true';
-        }
-    }
 }

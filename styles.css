@@ -1213,17 +1213,18 @@ body {
 
 .timeline-header {
     display: grid;
-    grid-template-columns: 240px repeat(13, minmax(80px, 1fr));
+    grid-template-columns: 140px 120px 90px 1fr;
     border-bottom: 2px solid var(--border-color);
     padding-bottom: 16px;
     margin-bottom: 16px;
+    gap: 8px;
 }
 
 .timeline-header-cell {
     font-size: 11px;
     font-weight: 700;
     color: var(--text-muted);
-    text-align: center;
+    text-align: left;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -1234,10 +1235,18 @@ body {
 
 .timeline-row {
     display: grid;
-    grid-template-columns: 240px repeat(13, minmax(80px, 1fr));
+    grid-template-columns: 140px 120px 90px 1fr;
     align-items: center;
-    padding: 16px 0;
+    padding: 10px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    gap: 8px;
+}
+
+.timeline-cell {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .timeline-label {
@@ -1250,7 +1259,6 @@ body {
 }
 
 .timeline-bar-container {
-    grid-column: 2 / span 13;
     height: 14px;
     position: relative;
     background: rgba(255, 255, 255, 0.02);
@@ -1269,6 +1277,47 @@ body {
 
 .timeline-bar:hover {
     transform: scaleY(1.2);
+}
+
+/* Heatmap Grid - 14 columns (1 name + 13 weeks) */
+.heatmap-header {
+    display: grid;
+    grid-template-columns: 180px repeat(13, 1fr);
+    border-bottom: 2px solid var(--border-color);
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    gap: 4px;
+}
+
+.heatmap-header-cell {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.heatmap-header-cell.first {
+    text-align: left;
+}
+
+.heatmap-row {
+    display: grid;
+    grid-template-columns: 180px repeat(13, 1fr);
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    gap: 4px;
+}
+
+.heatmap-label {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 16px;
 }
 
 /* Heatmap Cells */
@@ -1304,6 +1353,169 @@ body {
 
 .heatmap-cell.empty {
     background: rgba(255, 255, 255, 0.02);
+}
+
+
+/* ====================================
+   Allocation View - Float.com Style
+   52-week grid with gradient-fill cells
+   ==================================== */
+
+.allocation-container {
+    position: relative;
+    height: calc(100vh - 280px);
+    min-height: 400px;
+}
+
+.allocation-grid-wrapper {
+    overflow-x: auto;
+    overflow-y: auto;
+    height: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+.allocation-grid {
+    display: grid;
+    min-width: 100%;
+}
+
+/* Fixed Employee Column */
+.alloc-header-row {
+    display: grid;
+    grid-template-columns: 180px repeat(52, 100px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #12121a;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.alloc-header-cell {
+    padding: 12px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-right: 1px solid var(--border-color);
+}
+
+.alloc-header-cell.employee-col {
+    position: sticky;
+    left: 0;
+    background: #12121a;
+    z-index: 11;
+    text-align: left;
+    padding-left: 16px;
+}
+
+/* Employee Rows */
+.alloc-row {
+    display: grid;
+    grid-template-columns: 180px repeat(52, 100px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    min-height: 80px;
+}
+
+.alloc-row:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.alloc-employee {
+    position: sticky;
+    left: 0;
+    background: #1a1a2e;
+    z-index: 5;
+    padding: 12px 16px;
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.alloc-employee-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.alloc-employee-role {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+/* Week Cells - Float.com Style */
+.alloc-cell {
+    padding: 8px;
+    border-right: 1px solid rgba(255, 255, 255, 0.03);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Gradient Progress Bar */
+.alloc-bar-container {
+    height: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+}
+
+.alloc-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.3s ease;
+}
+
+/* Gradient colors based on utilization */
+.alloc-bar-fill.green {
+    background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+}
+
+.alloc-bar-fill.yellow {
+    background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+}
+
+.alloc-bar-fill.red {
+    background: linear-gradient(90deg, #ef4444 0%, #f87171 100%);
+}
+
+/* Project Tags in Cell */
+.alloc-projects {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 50px;
+    overflow: hidden;
+}
+
+.alloc-project-tag {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(139, 92, 246, 0.15);
+    color: var(--accent-purple);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alloc-project-tag.overflow {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-muted);
+}
+
+/* Hours indicator on bar */
+.alloc-hours {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: 2px;
 }
 
 
